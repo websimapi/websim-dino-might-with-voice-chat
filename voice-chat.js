@@ -20,6 +20,7 @@ export class VoiceChatManager {
         this.peers = new Map(); 
         this.localStream = null;
         this.isVoiceEnabled = false;
+        this.peerListElement = document.getElementById('peer-list'); // Get element reference
 
         // Setup listeners for peer presence changes and incoming signaling messages
         this.room.subscribePresence(this.handlePresenceUpdate.bind(this));
@@ -44,6 +45,7 @@ export class VoiceChatManager {
             console.log("Microphone access granted.");
             
             this.updateStatus('Voice Active (Waiting for Peers)');
+            this.renderPeerList(); // Update status indicator after voice is enabled
 
             // Initiate connections with existing peers
             this.connectToExistingPeers();
@@ -64,6 +66,9 @@ export class VoiceChatManager {
     // --- Peer Management ---
 
     handlePresenceUpdate(currentPresence) {
+        // 1. Always render the list of peers who are in the room
+        this.renderPeerList();
+
         if (!this.isVoiceEnabled) return;
 
         const peerIds = Object.keys(this.room.peers).filter(id => id !== this.room.clientId);
@@ -159,6 +164,7 @@ export class VoiceChatManager {
         };
 
         this.peers.set(peerId, { pc, audio: audioEl });
+        this.renderPeerList(); // Update rendering state
     }
 
     closePeerConnection(peerId) {
@@ -175,6 +181,62 @@ export class VoiceChatManager {
             } else {
                 this.updateStatus(`Voice Active (Waiting for Peers)`);
             }
+            this.renderPeerList(); // Update rendering state
+        }
+    }
+    
+    // New method to visualize peers in the room
+    renderPeerList() {
+        if (!this.peerListElement) return;
+
+        // Clear existing list
+        this.peerListElement.innerHTML = '';
+
+        // Get all peers in the room, including self
+        const allPeerIds = Object.keys(this.room.peers);
+        
+        // Sort peers so self is first
+        allPeerIds.sort((a, b) => {
+            if (a === this.room.clientId) return -1;
+            if (b === this.room.clientId) return 1;
+            return 0;
+        });
+
+        for (const peerId of allPeerIds) {
+            const peerInfo = this.room.peers[peerId];
+            
+            // Determine connection status
+            // 1. It's the local client AND voice is enabled (meaning we are broadcasting)
+            // 2. It's a remote peer AND we have an active RTCPeerConnection (this.peers.has(peerId))
+            const isSelf = peerId === this.room.clientId;
+            const isVoiceConnected = this.isVoiceEnabled && (isSelf || this.peers.has(peerId));
+            
+            const peerDiv = document.createElement('div');
+            
+            let statusText = "In Room";
+            if (isVoiceConnected) {
+                statusText = isSelf ? "Voice broadcasting" : "Voice connected";
+            } else if (this.isVoiceEnabled && !isSelf) {
+                // If voice is enabled but we don't have a PC yet, we are attempting to connect
+                statusText = "Connecting voice...";
+            } else if (isSelf) {
+                statusText = "Voice disabled";
+            }
+            peerDiv.title = `${peerInfo.username} - ${statusText}`;
+            
+            peerDiv.className = `peer-entry ${isVoiceConnected ? 'connected-voice' : ''}`;
+            
+            const avatarImg = document.createElement('img');
+            avatarImg.src = peerInfo.avatarUrl; 
+            avatarImg.alt = peerInfo.username;
+            
+            const nameSpan = document.createElement('span');
+            nameSpan.textContent = isSelf ? `(You)` : peerInfo.username;
+            
+            peerDiv.appendChild(avatarImg);
+            peerDiv.appendChild(nameSpan);
+            
+            this.peerListElement.appendChild(peerDiv);
         }
     }
     
@@ -289,4 +351,3 @@ export class VoiceChatManager {
         }
     }
 }
-

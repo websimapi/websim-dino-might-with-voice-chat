@@ -25,6 +25,29 @@
         #vc-status {
             font-weight: bold;
         }
+        #peer-list {
+            display: flex;
+            gap: 10px;
+            margin-left: 20px;
+        }
+        .peer-entry {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            font-size: 0.8em;
+            width: 60px; /* fixed size for avatar + name */
+            text-align: center;
+        }
+        .peer-entry img {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            border: 2px solid #aaa;
+            object-fit: cover;
+        }
+        .peer-entry.connected-voice img {
+            border-color: #38c172; /* Green border for active voice */
+        }
         audio {
             display: none; /* Hide dynamically created audio elements for voice playback */
         }
@@ -42,6 +65,9 @@
     <div id="controls">
         <button id="start-voice-btn">Start Voice Chat</button>
         <span id="vc-status">Voice Status: Idle</span>
+        <div id="peer-list">
+            <!-- Peer PFPs will go here -->
+        </div>
     </div>
 
     <!-- Simple embed - replace width/height as needed -->
@@ -60,4 +86,3 @@
 <script defer src="https://static.cloudflareinsights.com/beacon.min.js/v8c78df7c7c0f484497ecbca7046644da1771523124516" integrity="sha512-8DS7rgIrAmghBFwoOTujcf6D9rXvH8xm8JQ1Ja01h9QX8EzXldiszufYa4IFfKdLUKTTrnSFXLDkUEOTrZQ8Qg==" data-cf-beacon='{"version":"2024.11.0","token":"4c6229722a6346bc8eb5cb0e5eae5d41","server_timing":{"name":{"cfCacheStatus":true,"cfEdge":true,"cfExtPri":true,"cfL4":true,"cfOrigin":true,"cfSpeedBrain":true},"location_startswith":null}}' crossorigin="anonymous"></script>
 </body>
 </html>
-
