@@ -11,6 +11,19 @@ const SIGNAL_TYPE = {
 };
 
 export class VoiceChatManager {
+    // VAD Configuration
+    VAD_THRESHOLD = 20; // Volume threshold (0-255, average frequency data)
+    VAD_INTERVAL = 50;  // Check volume every 50ms
+    SILENCE_DELAY = 500; // ms to wait before declaring silence (debounce)
+
+    // VAD State
+    audioContext = null;
+    analyser = null;
+    dataArray = null;
+    speakingTimeout = null;
+    isLocallySpeaking = false;
+    vadMonitorId = null; 
+
     /**
      * @param {WebsimSocket} room 
      */
@@ -44,6 +57,10 @@ export class VoiceChatManager {
             this.isVoiceEnabled = true;
             console.log("Microphone access granted.");
             
+            // Setup VAD monitor
+            this.setupVAD();
+            this.monitorVAD(); // Start monitoring
+
             this.updateStatus('Voice Active (Waiting for Peers)');
             this.renderPeerList(); // Update status indicator after voice is enabled
 
@@ -204,6 +221,7 @@ export class VoiceChatManager {
 
         for (const peerId of allPeerIds) {
             const peerInfo = this.room.peers[peerId];
+            const peerPresence = this.room.presence[peerId] || {}; // Get presence for VAD status
             
             // Determine connection status
             // 1. It's the local client AND voice is enabled (meaning we are broadcasting)
@@ -211,10 +229,15 @@ export class VoiceChatManager {
             const isSelf = peerId === this.room.clientId;
             const isVoiceConnected = this.isVoiceEnabled && (isSelf || this.peers.has(peerId));
             
+            // Check speaking status: locally speaking, or remote presence indicates speaking
+            const isSpeaking = isSelf ? this.isLocallySpeaking : !!peerPresence.isSpeaking;
+            
             const peerDiv = document.createElement('div');
             
             let statusText = "In Room";
-            if (isVoiceConnected) {
+            if (isSpeaking) {
+                statusText = isSelf ? "Speaking!" : "Talking...";
+            } else if (isVoiceConnected) {
                 statusText = isSelf ? "Voice broadcasting" : "Voice connected";
             } else if (this.isVoiceEnabled && !isSelf) {
                 // If voice is enabled but we don't have a PC yet, we are attempting to connect
@@ -224,7 +247,8 @@ export class VoiceChatManager {
             }
             peerDiv.title = `${peerInfo.username} - ${statusText}`;
             
-            peerDiv.className = `peer-entry ${isVoiceConnected ? 'connected-voice' : ''}`;
+            // Apply speaking class if active
+            peerDiv.className = `peer-entry ${isVoiceConnected ? 'connected-voice' : ''} ${isSpeaking ? 'speaking' : ''}`;
             
             const avatarImg = document.createElement('img');
             avatarImg.src = peerInfo.avatarUrl; 
@@ -237,6 +261,90 @@ export class VoiceChatManager {
             peerDiv.appendChild(nameSpan);
             
             this.peerListElement.appendChild(peerDiv);
+        }
+    }
+    
+    // --- Voice Activity Detection (VAD) ---
+
+    setupVAD() {
+        if (!this.localStream) return;
+
+        if (!this.audioContext) {
+            // Note: AudioContext needs to be instantiated after user interaction
+            this.audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        }
+
+        const source = this.audioContext.createMediaStreamSource(this.localStream);
+        this.analyser = this.audioContext.createAnalyser();
+        
+        // Configuration for AnalyserNode
+        this.analyser.fftSize = 256; 
+        this.bufferLength = this.analyser.frequencyBinCount; // 128
+        this.dataArray = new Uint8Array(this.bufferLength);
+        
+        source.connect(this.analyser);
+    }
+    
+    monitorVAD() {
+        if (!this.analyser || !this.isVoiceEnabled) {
+             // If voice is disabled, stop the monitor loop
+            if (this.vadMonitorId) {
+                clearTimeout(this.vadMonitorId);
+                this.vadMonitorId = null;
+            }
+            return;
+        }
+
+        this.analyser.getByteFrequencyData(this.dataArray);
+
+        // Calculate Average Volume 
+        let totalVolume = 0;
+        for(let i = 0; i < this.bufferLength; i++) {
+            totalVolume += this.dataArray[i]; // Value is 0-255
+        }
+        const averageVolume = totalVolume / this.bufferLength;
+
+        const isSpeakingNow = averageVolume > this.VAD_THRESHOLD;
+        
+        if (isSpeakingNow) {
+            // Voice detected, ensure we are marked as speaking
+            if (!this.isLocallySpeaking) {
+                 this.setSpeakingStatus(true);
+            }
+            // If still speaking, cancel the pending silence declaration
+            if (this.speakingTimeout) {
+                clearTimeout(this.speakingTimeout);
+                this.speakingTimeout = null;
+            }
+        } else {
+            // Silence detected, start/continue silence timer if currently speaking
+            if (this.isLocallySpeaking && !this.speakingTimeout) {
+                this.speakingTimeout = setTimeout(() => {
+                    this.setSpeakingStatus(false);
+                }, this.SILENCE_DELAY);
+            }
+        }
+        
+        // Schedule the next check
+        this.vadMonitorId = setTimeout(() => this.monitorVAD(), this.VAD_INTERVAL);
+    }
+    
+    setSpeakingStatus(status) {
+        // This function handles the actual local state change and presence broadcast
+        if (this.isLocallySpeaking !== status) {
+            this.isLocallySpeaking = status;
+            
+            // Clear any pending timeout when status changes
+            if (this.speakingTimeout) {
+                clearTimeout(this.speakingTimeout);
+                this.speakingTimeout = null;
+            }
+
+            // Broadcast status via presence
+            this.room.updatePresence({ isSpeaking: status });
+            
+            // Rerender peer list to reflect local status change immediately
+            this.renderPeerList();
         }
     }
     
