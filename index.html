@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Dino-Might with Voice Chat</title>
+    <style>
+        body {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            font-family: sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #f0f0f0;
+        }
+        #controls {
+            margin-bottom: 20px;
+            padding: 10px 20px;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            background-color: #fff;
+            display: flex;
+            gap: 15px;
+            align-items: center;
+        }
+        #vc-status {
+            font-weight: bold;
+        }
+        audio {
+            display: none; /* Hide dynamically created audio elements for voice playback */
+        }
+    </style>
+    <script type="importmap">
+        {
+            "imports": {
+            }
+        }
+    </script>
+</head>
+<body>
+    <h1>Dino-Might Multiplayer</h1>
+    
+    <div id="controls">
+        <button id="start-voice-btn">Start Voice Chat</button>
+        <span id="vc-status">Voice Status: Idle</span>
+    </div>
+
+    <!-- Simple embed - replace width/height as needed -->
+    <iframe
+      src="https://foony.com/games/dinomight"
+      width="1024"
+      height="768"
+      frameborder="0"
+      allowfullscreen
+      title="Dino-Might on Foony"
+      sandbox="allow-scripts allow-same-origin allow-forms">
+    </iframe>
+    
+    <script src="./voice-chat.js" type="module"></script>
+    <script src="./main.js" type="module"></script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js/v8c78df7c7c0f484497ecbca7046644da1771523124516" integrity="sha512-8DS7rgIrAmghBFwoOTujcf6D9rXvH8xm8JQ1Ja01h9QX8EzXldiszufYa4IFfKdLUKTTrnSFXLDkUEOTrZQ8Qg==" data-cf-beacon='{"version":"2024.11.0","token":"4c6229722a6346bc8eb5cb0e5eae5d41","server_timing":{"name":{"cfCacheStatus":true,"cfEdge":true,"cfExtPri":true,"cfL4":true,"cfOrigin":true,"cfSpeedBrain":true},"location_startswith":null}}' crossorigin="anonymous"></script>
+</body>
+</html>
+
